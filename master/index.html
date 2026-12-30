@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Halaman MASTER SIAP BK: hanya data contoh. Alamat aplikasinya tetap, jadi tidak perlu bertanya ke Pusat Pantau. -->
+<title>MASTER · SIAP BK</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/siapbk/ikon-64.png">
+<meta name="author" content="Riki Arifin, S.Psi">
+<style>
+html,body{margin:0;height:100%;font:16px/1.5 system-ui,Arial,sans-serif;background:linear-gradient(135deg,#0f172a,#172554 50%,#0f172a) fixed;color:#fff}
+#m{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;opacity:0;transition:opacity .3s}
+#m.ya{opacity:1}#m img{width:72px;height:72px;object-fit:contain}h1{margin:0;font-size:24px}p{margin:0;max-width:380px;color:#d5deee}
+button{min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#F2B705;color:#0B1F3A;font:700 16px system-ui,Arial,sans-serif;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="m" role="status"><img src="/siapbk/ikon.svg" alt=""><h1 id="j">Membuka MASTER SIAP BK</h1><p id="t">Mohon tunggu sebentar.</p><button id="b" type="button" onclick="location.reload()" hidden>Coba lagi</button></div>
+<script>
+/* Halaman ini menanyakan ke Pusat Pantau aplikasi milik sekolah mana yang harus dibuka, lalu menampilkannya.
+   Tidak perlu diubah saat ada sekolah baru atau saat aplikasi diperbarui. */
+(function () {
+var K = {"app":"siapbk","nama":"SIAP BK","api":"SIAP_API","tanda":"__siapLewatPembuka","gz":true,"ulang":2,"kabar":true,"ikon":"ikon-64.png","besar":"ikon-64.png"};
+var kode = 'master', INGAT = 'ra-alamat:' + K.app + ':' + kode;
+var CACHE_NAMA = K.app + '-tampilan', CACHE_URL = location.origin + '/__' + K.app + '/' + kode + '.html';
+var lambat = setTimeout(function () { document.getElementById('m').className = 'ya'; }, 700);
+
+function pesan(judul, teks, ulang) {
+  clearTimeout(lambat); document.getElementById('m').className = 'ya';
+  document.getElementById('j').textContent = judul; document.getElementById('t').textContent = teks; document.getElementById('b').hidden = !ulang;
+}
+function sah(u) { return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u || ''); }
+function tanya() { return Promise.resolve({ ok: true, link: 'https://script.google.com/macros/s/AKfycbz6RqY1RV47Pk2kD-DPb3JPnd9nbkiYxZonhNXUdZQEwg3VntC0sO0ZmVccnr6eQx1TgA/exec' }); }
+var LS = null; try { LS = window.localStorage; } catch (e) {}   // diambil sebelum dipisah per sekolah
+function ingat(v) { try { v ? LS.setItem(INGAT, v) : LS.removeItem(INGAT); } catch (e) {} }
+
+function ambilTampilan(api, gz) {
+  var biasa = function (m) { return fetch(api + '?mode=' + m + '&t=' + Date.now(), { credentials: 'omit', cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }); };
+  var cek = function (h) { if (h.indexOf('<html') === -1) throw new Error('Isi tidak dikenal'); return h; };
+  if (!gz) return biasa('html').then(cek);
+  return biasa('htmlgz').then(function (b) {
+    var s = atob(b.trim()), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }).then(cek).catch(function () { return biasa('htmlraw').then(cek); });
+}
+function simpanan(html) {
+  try {
+    if (!window.caches) return Promise.resolve(null);
+    return caches.open(CACHE_NAMA).then(function (c) { return html ? c.put(CACHE_URL, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })) : c.match(CACHE_URL).then(function (r) { return r ? r.text() : null; }); }).catch(function () { return null; });
+  } catch (e) { return Promise.resolve(null); }
+}
+
+/* ===== Tiga fungsi di bawah dijalankan DI DALAM halaman aplikasi ===== */
+
+/* Data di perangkat dipisah per sekolah: semua sekolah memakai domain yang sama, jadi tanpa ini isinya bisa tercampur. */
+function dalamWadah(p) {
+  ['localStorage', 'sessionStorage'].forEach(function (n) {
+    var A; try { A = window[n]; if (!A) return; } catch (e) { return; }
+    var kunci = function () { var r = []; for (var i = 0; i < A.length; i++) { var k = A.key(i); if (k.indexOf(p) === 0) r.push(k.slice(p.length)); } return r; };
+    var M = { getItem: function (k) { return A.getItem(p + k); }, setItem: function (k, v) { A.setItem(p + k, v); }, removeItem: function (k) { A.removeItem(p + k); }, key: function (i) { var k = kunci()[i]; return k === undefined ? null : k; }, clear: function () { kunci().forEach(function (k) { A.removeItem(p + k); }); } };
+    var P = new Proxy({}, {
+      get: function (_, k) { if (k === 'length') return kunci().length; if (typeof k !== 'string') return undefined; if (M.hasOwnProperty(k)) return M[k]; var v = A.getItem(p + k); return v === null ? undefined : v; },
+      set: function (_, k, v) { A.setItem(p + k, String(v)); return true; },
+      has: function (_, k) { return A.getItem(p + k) !== null; },
+      deleteProperty: function (_, k) { A.removeItem(p + k); return true; },
+      ownKeys: kunci,
+      getOwnPropertyDescriptor: function (_, k) { var v = A.getItem(p + k); return v === null ? undefined : { value: v, writable: true, enumerable: true, configurable: true }; }
+    });
+    try { Object.defineProperty(window, n, { configurable: true, get: function () { return P; } }); } catch (e) {}
+  });
+}
+/* Pengganti google.script.run: perintah dikirim ke aplikasi sekolah tanpa akun Google. */
+function jembatan(K, api) {
+  window[K.api] = api; window[K.tanda] = true;
+  function kirim(nama, args, st) {
+    var coba = 0;
+    (function lagi() {
+      return fetch(api, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: nama, args: args }) }).then(function (r) {
+        if ((r.status === 429 || r.status >= 500) && coba < K.ulang) { coba++; return new Promise(function (ya) { setTimeout(ya, 800 * coba); }).then(lagi); }
+        if (!r.ok) throw new Error('Server sedang sibuk (' + r.status + '). Coba lagi sebentar.');
+        return r.json().then(function (h) {
+          if (!h || !h.ok) throw new Error((h && h.error) || 'Permintaan gagal.');
+          if (nama === 'authLogin' && h.result && h.result.paketAwal) window.__paketLoginAwal = h.result.paketAwal;
+          return { h: h.result };
+        });
+      });
+    })().then(function (x) { if (st.ok) st.ok(x.h, st.uo); }, function (e) {
+      e = e instanceof Error ? e : new Error(String(e));
+      if (/Failed to fetch|NetworkError|Load failed/i.test(e.message)) e = new Error('Gagal menghubungi server. Periksa internet, lalu coba lagi.');
+      if (st.gagal) st.gagal(e, st.uo); else console.error(e);
+    });
+  }
+  function jalan(st) {
+    return new Proxy({}, { get: function (_, n) {
+      if (n === 'withSuccessHandler') return function (f) { return jalan(Object.assign({}, st, { ok: f })); };
+      if (n === 'withFailureHandler') return function (f) { return jalan(Object.assign({}, st, { gagal: f })); };
+      if (n === 'withUserObject') return function (o) { return jalan(Object.assign({}, st, { uo: o })); };
+      if (typeof n !== 'string' || n === 'then') return undefined;
+      return function () { kirim(n, Array.prototype.slice.call(arguments), st); };
+    } });
+  }
+  window.google = window.google || {};
+  window.google.script = { run: jalan({}), host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: {} }, url: { getLocation: function (cb) { cb({ hash: location.hash.slice(1), parameter: {}, parameters: {} }); } } };
+}
+/* Logo di tab browser, dan penyesuaian kecil khusus SIAP BK (sama dengan halaman pembuka sebelumnya). */
+function rapikan(K) {
+  var ganti = function () {
+    [].forEach.call(document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]'), function (l) { l.remove(); });
+    [['icon', '/' + K.app + '/ikon.svg'], ['icon', '/' + K.app + '/' + K.ikon], ['apple-touch-icon', '/' + K.app + '/' + K.besar]].forEach(function (x) { var l = document.createElement('link'); l.rel = x[0]; l.href = x[1]; document.head.appendChild(l); });
+  };
+  document.addEventListener('DOMContentLoaded', ganti); window.addEventListener('load', function () { setTimeout(ganti, 300); });
+  if (K.app !== 'siapbk') return;
+  var s = document.createElement('style'); s.textContent = '#kelas-terbanyak-card,#dashboard-mutasi-card{display:none !important}'; (document.head || document.documentElement).appendChild(s);
+  var n = 0, iv = setInterval(function () {
+    var ada = document.querySelectorAll('[data-lucide="id-card"]'); [].forEach.call(ada, function (e) { e.setAttribute('data-lucide', 'contact'); });
+    [].forEach.call(document.querySelectorAll('input[type=password]:not([autocomplete])'), function (e) { e.setAttribute('autocomplete', 'current-password'); });
+    if (ada.length && window.lucide && lucide.createIcons) { try { lucide.createIcons(); } catch (e) {} }
+    if (++n >= 10) clearInterval(iv);
+  }, 1500);
+}
+/* ===== selesai ===== */
+
+function tampilkan(html, api) {
+  clearTimeout(lambat);
+  var j = JSON.stringify, sisip = '<script>(' + dalamWadah + ')(' + j(kode + '|') + ');(' + jembatan + ')(' + j(K) + ',' + j(api) + ');(' + rapikan + ')(' + j(K) + ');<\/script>';
+  html = html.replace(/<head[^>]*>/i, function (m) { return m + sisip; });
+  document.open(); document.write(html); document.close();
+}
+/* Tampil dulu dari simpanan perangkat, versi terbaru diambil di latar untuk pembukaan berikutnya. */
+function buka(api) {
+  return simpanan().then(function (lama) {
+    if (!lama || lama.indexOf('<html') === -1) return ambilTampilan(api, K.gz).then(function (h) { return simpanan(h).then(function () { tampilkan(h, api); }); });
+    var panjang = lama.length;
+    setTimeout(function () {
+      ambilTampilan(api, K.gz).then(function (h) { return simpanan(h).then(function () { if (K.kabar && h.length !== panjang) kabar(); }); }).catch(function () {});
+    }, 4000);
+    tampilkan(lama, api);
+  });
+}
+function kabar() {
+  if (document.getElementById('versiBaru')) return;
+  var t = document.createElement('div'); t.id = 'versiBaru'; t.setAttribute('role', 'status');
+  t.innerHTML = '<span>Versi aplikasi terbaru tersedia.</span><button type="button">Muat Ulang</button>';
+  t.querySelector('button').onclick = function () { location.reload(); }; document.body.appendChild(t);
+}
+
+mulai();
+function mulai() {
+  if (!/^[a-z0-9]{3,30}$/.test(kode)) return pesan(K.nama, 'Buka alamat lengkap yang dikirim ke sekolah Anda, misalnya rikiarifin.github.io/' + K.app + '/namasekolah/');
+  var ada = '';
+  var putus = function (e) { console.error(e); pesan(K.nama + ' belum bisa dibuka', 'Periksa internet, lalu coba lagi.', true); };
+  if (sah(ada)) {
+    // Alamat aplikasi diperiksa lagi di latar, supaya perubahan ikut terbaca pada pembukaan berikutnya.
+    setTimeout(function () { tanya().then(function (h) { if (h && h.ok && sah(h.link)) { if (h.link !== ada) ingat(h.link); } else if (h && h.kosong) ingat(''); }).catch(function () {}); }, 6000);
+    return buka(ada).catch(putus);
+  }
+  tanya().then(function (h) {
+    if (h && h.ok && sah(h.link)) { ingat(h.link); return buka(h.link); }
+    pesan('Alamat sekolah tidak ditemukan', 'Periksa lagi tulisan alamatnya, atau hubungi pengembang: Riki Arifin, S.Psi.');
+  }).catch(putus);
+}
+})();
+</script>
+</body>
+</html>
